@@ -147,5 +147,18 @@ router.post("/login", async (req, res) => {
     });
   }
 });
+// بيانات المستخدم الحالي
+const protect = require("../middleware/auth");
 
+router.get("/me", protect, async (req, res) => {
+  res.json({
+    user: {
+      id: req.user._id,
+      name: req.user.name,
+      email: req.user.email,
+      role: req.user.role,
+      status: req.user.status
+    }
+  });
+});
 module.exports = router;
