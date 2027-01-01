@@ -30,39 +30,53 @@ app.use(rateLimit({
   max: 100
 }));
 
+// اختبار حالة API بدون الاتصال بقاعدة البيانات
+app.get("/api/health", (req, res) => {
+  res.status(200).json({
+    status: "OK",
+    message: "EduExam API is running"
+  });
+});
+
+// الاتصال بقاعدة البيانات
 let cached = global.mongooseConnection;
 
 async function connectDB() {
-  if (cached) return cached;
+  if (cached && mongoose.connection.readyState === 1) {
+    return cached;
+  }
 
   if (!process.env.MONGODB_URI) {
     throw new Error("MONGODB_URI is missing");
   }
 
-  cached = mongoose.connect(process.env.MONGODB_URI);
+  cached = mongoose.connect(process.env.MONGODB_URI, {
+    serverSelectionTimeoutMS: 5000,
+    connectTimeoutMS: 5000
+  });
+
   global.mongooseConnection = cached;
 
   await cached;
   return cached;
 }
 
+// التأكد من الاتصال بقاعدة البيانات قبل تنفيذ بقية الطلبات
 app.use(async (req, res, next) => {
   try {
     await connectDB();
     next();
   } catch (error) {
     console.error("Database connection error:", error.message);
-    res.status(503).json({ message: "Database unavailable" });
+
+    res.status(503).json({
+      status: "ERROR",
+      message: "Database unavailable"
+    });
   }
 });
 
-app.get("/api/health", (req, res) => {
-  res.json({
-    status: "OK",
-    message: "EduExam API is running"
-  });
-});
-
+// مسارات تسجيل الدخول والتسجيل
 app.use("/api/auth", authRoutes);
 
 module.exports = app;
