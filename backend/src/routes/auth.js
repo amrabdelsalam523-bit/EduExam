@@ -4,6 +4,12 @@ const jwt = require("jsonwebtoken");
 const User = require("../models/User");
 
 const router = express.Router();
+router.get("/test", (req, res) => {
+  res.json({
+    status: "OK",
+    message: "Auth routes are working"
+  });
+});
 
 // إنشاء حساب جديد
 router.post("/register", async (req, res) => {
