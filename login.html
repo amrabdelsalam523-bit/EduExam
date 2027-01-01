@@ -9,7 +9,6 @@
 <style>
 :root{
 --bg:#080808;
---panel:#121212;
 --gold:#d6a632;
 --gold2:#f4cc68;
 --text:#f5f2e9;
@@ -28,7 +27,7 @@ line-height:1.7;
 }
 
 a{color:inherit;text-decoration:none}
-button,input,select{font:inherit}
+button,input{font:inherit}
 
 .container{
 width:min(1120px,92%);
@@ -38,10 +37,6 @@ margin:auto;
 header{
 border-bottom:1px solid var(--line);
 background:#090909ef;
-position:sticky;
-top:0;
-z-index:5;
-backdrop-filter:blur(12px);
 }
 
 .nav{
@@ -75,18 +70,12 @@ font-size:22px;
 
 nav{
 display:flex;
-align-items:center;
 gap:22px;
 color:#d4cdbf;
 font-size:14px;
 }
 
-nav a:hover{color:var(--gold2)}
-
-.actions{
-display:flex;
-gap:10px;
-}
+.actions{display:flex;gap:10px}
 
 .btn{
 border:1px solid var(--gold);
@@ -135,8 +124,7 @@ margin-bottom:6px;
 color:#ded5c3;
 }
 
-.field input,
-.field select{
+.field input{
 width:100%;
 background:#090909;
 border:1px solid #51401c;
@@ -146,10 +134,7 @@ color:var(--text);
 outline:none;
 }
 
-.field input:focus,
-.field select:focus{
-border-color:var(--gold2);
-}
+.field input:focus{border-color:var(--gold2)}
 
 .notice{
 padding:12px 14px;
@@ -183,20 +168,9 @@ font-size:13px;
 }
 
 @media(max-width:800px){
-.nav{
-flex-wrap:wrap;
-padding:12px 0;
-}
-nav{
-order:3;
-width:100%;
-overflow:auto;
-padding-bottom:5px;
-}
-.actions .btn{
-padding:8px 11px;
-font-size:12px;
-}
+.nav{flex-wrap:wrap;padding:12px 0}
+nav{order:3;width:100%;overflow:auto;padding-bottom:5px}
+.actions .btn{padding:8px 11px;font-size:12px}
 }
 </style>
 </head>
@@ -254,14 +228,6 @@ autocomplete="current-password"
 placeholder="كلمة المرور">
 </div>
 
-<div class="field">
-<label>نوع الحساب</label>
-<select id="role" required>
-<option value="student">طالب</option>
-<option value="teacher">مدرس</option>
-</select>
-</div>
-
 <button class="btn" id="loginBtn" type="submit">
 دخول
 </button>
@@ -286,6 +252,7 @@ placeholder="كلمة المرور">
 </footer>
 
 <script>
+
 const API_URL = "https://eduexam-backend.vercel.app/api";
 
 const form = document.getElementById("loginForm");
@@ -298,7 +265,6 @@ e.preventDefault();
 
 const identity = document.getElementById("identity").value.trim();
 const password = document.getElementById("password").value;
-const role = document.getElementById("role").value;
 
 msg.hidden = false;
 msg.className = "notice";
@@ -329,12 +295,20 @@ if(!response.ok){
 throw new Error(data.message || "تعذر تسجيل الدخول");
 }
 
-if(!data.user || data.user.role !== role){
-throw new Error("نوع الحساب المختار لا يطابق حسابك");
+if(!data.user || !data.token){
+throw new Error("استجابة الخادم غير مكتملة");
 }
 
-if(data.user.role === "admin"){
-throw new Error("هذا النوع من الحسابات غير متاح هنا");
+const destinations = {
+student: "student.html",
+teacher: "teacher.html",
+admin: "admin.html"
+};
+
+const destination = destinations[data.user.role];
+
+if(!destination){
+throw new Error("نوع الحساب غير معروف");
 }
 
 localStorage.setItem("eduexam_token",data.token);
@@ -344,14 +318,8 @@ msg.className = "notice success";
 msg.textContent = "تم تسجيل الدخول بنجاح. جاري تحويلك...";
 
 setTimeout(()=>{
-
-if(data.user.role === "student"){
-window.location.href = "student.html";
-}else if(data.user.role === "teacher"){
-window.location.href = "teacher.html";
-}
-
-},1000);
+window.location.href = destination;
+},700);
 
 }catch(error){
 
@@ -363,6 +331,7 @@ loginBtn.disabled = false;
 }
 
 });
+
 </script>
 
 </body>
