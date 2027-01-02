@@ -459,7 +459,205 @@ stats.approvedTeachers??0;
 document.getElementById("studentsCount").textContent=
 stats.students??0;
 }
+  
+// فتح نافذة تفاصيل الاختبار أو الباقة
+async function openContentDetails(notification){
 
+const modal=document.getElementById("contentModal");
+const modalTitle=document.getElementById("modalTitle");
+const modalContent=document.getElementById("modalContent");
+
+const isExam=notification.type==="exam_added";
+const type=isExam?"اختبار":"باقة";
+
+const itemId=notification.relatedItem;
+
+if(!itemId){
+showMessage("معرّف المحتوى غير متوفر.");
+return;
+}
+
+modal.style.display="block";
+modalTitle.textContent="تفاصيل "+type;
+
+modalContent.innerHTML=
+'<div class="loading">جارٍ تحميل التفاصيل...</div>';
+
+try{
+
+const endpoint=isExam
+?"/admin/exams/"
+:"/admin/packages/";
+
+const data=await apiRequest(
+endpoint+encodeURIComponent(itemId)
+);
+
+const content=isExam?data.exam:data.package;
+
+if(!content){
+throw new Error("لم يتم العثور على المحتوى.");
+}
+
+let html=`
+<div class="detail-row">
+<span class="detail-label">العنوان:</span>
+<div class="detail-value">${escapeHTML(content.title)}</div>
+</div>
+
+<div class="detail-row">
+<span class="detail-label">المادة:</span>
+<div class="detail-value">${escapeHTML(content.subject||"غير محدد")}</div>
+</div>
+
+<div class="detail-row">
+<span class="detail-label">الصف الدراسي:</span>
+<div class="detail-value">${escapeHTML(content.grade||"غير محدد")}</div>
+</div>
+
+<div class="detail-row">
+<span class="detail-label">الوصف:</span>
+<div class="detail-value">${escapeHTML(content.description||"لا يوجد وصف")}</div>
+</div>
+
+<div class="detail-row">
+<span class="detail-label">السعر:</span>
+<div class="detail-value">${
+content.isFree
+?"مجاني"
+:escapeHTML(content.price??0)+" جنيه"
+}</div>
+</div>
+
+<div class="detail-row">
+<span class="detail-label">المدرس:</span>
+<div class="detail-value">${escapeHTML(content.teacher?.name||"غير معروف")}</div>
+</div>
+
+<div class="detail-row">
+<span class="detail-label">الحالة:</span>
+<div class="detail-value">${escapeHTML(content.status||"غير محددة")}</div>
+</div>
+`;
+
+if(isExam){
+
+html+=`
+<div class="detail-row">
+<span class="detail-label">مدة الاختبار:</span>
+<div class="detail-value">${escapeHTML(content.duration??"غير محددة")} دقيقة</div>
+</div>
+`;
+
+html+="<h3>أسئلة الاختبار</h3>";
+
+if(content.questions?.length){
+
+content.questions.forEach((question,index)=>{
+
+html+=`
+<div class="question-box">
+<strong>السؤال ${index+1}:</strong>
+<p>${escapeHTML(question.text||"")}</p>
+`;
+
+(question.options||[]).forEach(option=>{
+const optionText=typeof option==="object"
+?option.text
+:option;
+
+html+=`
+<div class="option">
+${escapeHTML(optionText)}
+</div>
+`;
+});
+
+html+=`
+<p class="detail-label">
+الإجابة الصحيحة: ${escapeHTML(question.correctAnswer??"غير محددة")}
+</p>
+</div>
+`;
+
+});
+
+}else{
+html+='<div class="empty">لا توجد أسئلة.</div>';
+}
+
+}else{
+
+html+="<h3>الاختبارات الموجودة داخل الباقة</h3>";
+
+if(content.exams?.length){
+
+content.exams.forEach((exam,index)=>{
+
+html+=`
+<div class="detail-row">
+<span class="detail-label">اختبار ${index+1}:</span>
+<div class="detail-value">
+${escapeHTML(exam.title||"اختبار")}
+</div>
+</div>
+`;
+
+});
+
+}else{
+html+='<div class="empty">لا توجد اختبارات داخل الباقة.</div>';
+}
+
+html+="<h3>التكليفات الأسبوعية</h3>";
+
+if(content.weeklyAssignments?.length){
+
+content.weeklyAssignments.forEach((assignment,index)=>{
+
+const title=typeof assignment==="object"
+?assignment.title||assignment.name||"تكليف أسبوعي"
+:assignment;
+
+html+=`
+<div class="detail-row">
+${escapeHTML("التكليف "+(index+1)+": "+title)}
+</div>
+`;
+
+});
+
+}else{
+html+='<div class="empty">لا توجد تكليفات أسبوعية.</div>';
+}
+
+}
+
+modalContent.innerHTML=html;
+
+}catch(error){
+
+modalContent.innerHTML=`
+<div class="empty">
+${escapeHTML(error.message||"تعذر تحميل التفاصيل.")}
+</div>
+`;
+
+}
+
+}
+
+// إغلاق نافذة التفاصيل
+document.getElementById("closeModal").onclick=()=>{
+document.getElementById("contentModal").style.display="none";
+};
+
+document.getElementById("contentModal").onclick=(event)=>{
+if(event.target.id==="contentModal"){
+event.currentTarget.style.display="none";
+}
+};
+  
 // جلب إشعارات الاختبارات والباقات
 async function loadNotifications(){
 notificationsList.innerHTML=
