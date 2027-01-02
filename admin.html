@@ -287,6 +287,41 @@ h1{font-size:26px}
 </div>
 
 </main>
+<!-- نافذة تفاصيل المحتوى -->
+<div id="contentModal" style="
+display:none;
+position:fixed;
+inset:0;
+z-index:1000;
+background:rgba(0,0,0,.85);
+padding:20px;
+overflow-y:auto;
+">
+  <div style="
+  max-width:700px;
+  margin:40px auto;
+  background:#121212;
+  border:1px solid #d6a632;
+  border-radius:16px;
+  padding:22px;
+  ">
+
+    <div class="section-title">
+      <h2 id="modalTitle" style="color:#f4cc68">
+        تفاصيل المحتوى
+      </h2>
+
+      <button id="closeModal" class="logout">
+        إغلاق ✕
+      </button>
+    </div>
+
+    <div id="modalContent">
+      <div class="loading">جارٍ تحميل التفاصيل...</div>
+    </div>
+
+  </div>
+</div>
 
 <footer>
 © 2027 EduExam — جميع الحقوق محفوظة
