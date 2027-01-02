@@ -146,6 +146,46 @@ color:var(--gold2);
 background:var(--gold);
 color:#171006;
 }
+
+/* الإشعارات */
+.notification{
+padding:17px 0;
+border-bottom:1px solid #302718;
+}
+.notification:last-child{border:0}
+.notification h3{
+margin:0 0 5px;
+color:var(--gold2);
+font-size:17px;
+}
+.notification p{
+margin:4px 0;
+color:var(--muted);
+font-size:14px;
+}
+.notification-date{
+font-size:12px;
+color:#8e887d;
+}
+.notification-badge{
+display:inline-block;
+background:#55451d;
+color:#ffe39a;
+padding:3px 10px;
+border-radius:20px;
+font-size:12px;
+margin-bottom:7px;
+}
+.notification-badge.exam{background:#183e35;color:#a4efbd}
+.notification-badge.package{background:#403019;color:#f4cc68}
+.notification-count{
+background:#8f2929;
+color:white;
+border-radius:20px;
+padding:2px 9px;
+font-size:13px;
+margin-right:5px;
+}
 footer{
 border-top:1px solid var(--line);
 padding:22px;
@@ -189,6 +229,25 @@ h1{font-size:26px}
 <div class="card stat">
 <strong id="studentsCount">—</strong>
 طلاب مسجلون
+</div>
+</div>
+
+<!-- إشعارات المدرسين -->
+<div class="card">
+<div class="section-title">
+<h2>
+إشعارات المنصة
+<span id="notificationCount" class="notification-count">0</span>
+</h2>
+<button class="refresh" id="notificationsRefresh">تحديث ↻</button>
+</div>
+
+<p class="muted">
+هنا تظهر الاختبارات والباقات التي يضيفها المدرسون وينشرونها.
+</p>
+
+<div id="notificationsList">
+<div class="loading">جارٍ تحميل الإشعارات...</div>
 </div>
 </div>
 
@@ -240,6 +299,7 @@ const token = localStorage.getItem("eduexam_token");
 const messageBox = document.getElementById("message");
 const pendingList = document.getElementById("pendingList");
 const allTeachers = document.getElementById("allTeachers");
+const notificationsList = document.getElementById("notificationsList");
 
 let teachersData = [];
 let currentFilter = "all";
@@ -314,6 +374,66 @@ stats.approvedTeachers??0;
 
 document.getElementById("studentsCount").textContent=
 stats.students??0;
+}
+
+// جلب إشعارات الاختبارات والباقات
+async function loadNotifications(){
+notificationsList.innerHTML=
+'<div class="loading">جارٍ تحميل الإشعارات...</div>';
+
+try{
+const data=await apiRequest("/admin/notifications");
+
+document.getElementById("notificationCount").textContent=
+data.unreadCount??0;
+
+notificationsList.innerHTML="";
+
+if(!data.notifications?.length){
+notificationsList.innerHTML=
+'<div class="empty">لا توجد إشعارات حتى الآن.</div>';
+return;
+}
+
+data.notifications.forEach(notification=>{
+const item=document.createElement("div");
+item.className="notification";
+
+const isExam=notification.type==="exam_added";
+const typeLabel=isExam?"إضافة اختبار جديد":"إضافة باقة جديدة";
+const badgeClass=isExam?"exam":"package";
+
+const teacherName=
+notification.teacher?.name||"مدرس غير معروف";
+
+const date=notification.createdAt
+?new Date(notification.createdAt).toLocaleString("ar-EG")
+:"غير متوفر";
+
+item.innerHTML=`
+<span class="notification-badge ${badgeClass}">
+${typeLabel}
+</span>
+
+<h3>${escapeHTML(notification.title||typeLabel)}</h3>
+
+<p>${escapeHTML(notification.message||"تمت إضافة محتوى جديد للمنصة.")}</p>
+
+<p>المدرس: ${escapeHTML(teacherName)}</p>
+
+<div class="notification-date">
+تاريخ الإضافة: ${escapeHTML(date)}
+</div>
+`;
+
+notificationsList.appendChild(item);
+});
+
+}catch(error){
+notificationsList.innerHTML=
+'<div class="empty">تعذر تحميل الإشعارات.</div>';
+throw error;
+}
 }
 
 async function loadPending(){
@@ -482,7 +602,8 @@ try{
 await Promise.all([
 loadStats(),
 loadPending(),
-loadTeachers()
+loadTeachers(),
+loadNotifications()
 ]);
 }catch(error){
 showMessage(error.message);
@@ -503,6 +624,14 @@ renderTeachers();
 
 document.getElementById("refreshBtn").onclick=refreshAll;
 document.getElementById("teachersRefresh").onclick=refreshAll;
+document.getElementById("notificationsRefresh").onclick=async()=>{
+try{
+await loadNotifications();
+showMessage("تم تحديث الإشعارات.","success");
+}catch(error){
+showMessage(error.message);
+}
+};
 
 document.getElementById("logoutBtn").onclick=()=>{
 localStorage.removeItem("eduexam_token");
