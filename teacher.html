@@ -276,7 +276,7 @@ Edu<span>Exam</span>
 <div class="card stat">
 <h3>الاختبارات المنشورة</h3>
 <strong id="publishedCount">0</strong>
-<p>الاختبارات المعتمدة.</p>
+<p>الاختبارات المتاحة للنشر.</p>
 </div>
 
 </div>
@@ -295,12 +295,18 @@ Edu<span>Exam</span>
 <h3>إدارة الاختبارات</h3>
 <button class="btn" onclick="openExamForm()">+ إنشاء اختبار جديد</button>
 </div>
-<p>أنشئ اختباراتك واحفظها ثم أرسلها إلى الإدارة للمراجعة.</p>
+
+<p>أنشئ اختباراتك وانشرها مباشرة على EduExam.</p>
+
 <div id="examMessage" class="message"></div>
-<div id="examList"><div class="empty">جاري تحميل الاختبارات...</div></div>
+
+<div id="examList">
+<div class="empty">جاري تحميل الاختبارات...</div>
+</div>
 </div>
 
 <div id="examFormCard" class="card hidden">
+
 <div class="actions" style="justify-content:space-between">
 <h3 id="formTitle">إنشاء اختبار جديد</h3>
 <button class="btn outline" onclick="closeExamForm()">إغلاق</button>
@@ -393,7 +399,7 @@ Edu<span>Exam</span>
 <div id="formMessage" class="message"></div>
 
 <div class="actions">
-<button class="btn" id="saveExamBtn" onclick="saveExam()">حفظ الاختبار</button>
+<button class="btn" id="saveExamBtn" onclick="saveExam()">نشر الاختبار</button>
 <button class="btn outline" onclick="closeExamForm()">إلغاء</button>
 </div>
 
@@ -410,6 +416,7 @@ Edu<span>Exam</span>
 </footer>
 
 <script>
+
 const API_URL = "https://eduexam-backend.vercel.app/api";
 const token = localStorage.getItem("eduexam_token");
 
@@ -437,13 +444,16 @@ const data=await response.json().catch(()=>({}));
 if(!response.ok){
 throw new Error(data.message||"حدث خطأ في الاتصال بالخادم");
 }
+
 return data;
 }
 
 function showError(message){
 document.getElementById("loading").classList.add("hidden");
+
 const box=document.getElementById("errorBox");
 box.classList.remove("hidden");
+
 box.innerHTML=`<div class="message error">${message}
 <br><br><a class="btn outline" href="login.html">تسجيل الدخول</a></div>`;
 }
@@ -455,16 +465,20 @@ pending:["في انتظار الموافقة","pending"],
 suspended:["موقوف","suspended"],
 rejected:["مرفوض","rejected"]
 };
+
 return map[status]||["غير معروف","pending"];
 }
 
+// تحميل بيانات المدرس
 async function loadTeacher(){
+
 if(!token){
 location.href="login.html";
 return;
 }
 
 try{
+
 const data=await api("/auth/me");
 const user=data.user||data;
 
@@ -479,13 +493,18 @@ document.getElementById("profileEmail").textContent=user.email||"-";
 document.getElementById("profilePhone").textContent=user.phone||"-";
 
 const status=getStatus(user.status);
+
 document.getElementById("accountStatus").textContent=status[0];
+
 document.getElementById("profileStatus").innerHTML=
 `<span class="status ${status[1]}">${status[0]}</span>`;
 
 if(user.status!=="active"){
+
 const notice=document.getElementById("accountNotice");
+
 notice.textContent="حسابك غير نشط حاليًا. لن تتمكن من إدارة الاختبارات حتى يتم اعتماد الحساب.";
+
 notice.classList.remove("hidden");
 }
 
@@ -495,41 +514,54 @@ document.getElementById("dashboard").classList.remove("hidden");
 if(user.status==="active"){
 await loadExams();
 }else{
+
 document.getElementById("examList").innerHTML=
 '<div class="empty">إدارة الاختبارات متاحة بعد اعتماد حسابك.</div>';
+
 }
 
 }catch(error){
 showError(error.message);
 }
+
 }
 
+// تحميل الاختبارات
 async function loadExams(){
+
 const list=document.getElementById("examList");
+
 list.innerHTML='<div class="empty">جاري تحميل الاختبارات...</div>';
 
 try{
+
 const data=await api("/exams");
+
 exams=data.exams||[];
 
 document.getElementById("examCount").textContent=exams.length;
+
 document.getElementById("publishedCount").textContent=
 exams.filter(e=>e.status==="published").length;
 
 if(!exams.length){
+
 list.innerHTML='<div class="empty">لم تنشئ أي اختبار حتى الآن.</div>';
+
 return;
 }
 
 list.innerHTML="";
 
 exams.forEach(exam=>{
+
 const statusMap={
 draft:["مسودة","draft"],
 pending:["قيد المراجعة","pending"],
 published:["منشور","published"],
 rejected:["مرفوض","rejected"]
 };
+
 const status=statusMap[exam.status]||["غير معروف","draft"];
 
 const item=document.createElement("div");
@@ -541,39 +573,58 @@ item.appendChild(title);
 
 const meta=document.createElement("div");
 meta.className="exam-meta";
+
 meta.textContent=
 `${exam.subject} | ${exam.grade} | ${exam.duration} دقيقة | ${exam.isFree?"مجاني":exam.price+" جنيه"}`;
+
 item.appendChild(meta);
 
 const badge=document.createElement("span");
 badge.className="status "+status[1];
 badge.textContent=status[0];
+
 item.appendChild(badge);
 
 const buttons=document.createElement("div");
 buttons.className="actions";
 buttons.style.marginTop="13px";
 
-if(["draft","rejected"].includes(exam.status)){
 buttons.innerHTML=`
-<button class="btn outline" onclick="editExam('${exam._id}')">تعديل</button>
-<button class="btn" onclick="submitExam('${exam._id}')">إرسال للمراجعة</button>
-<button class="btn danger" onclick="deleteExam('${exam._id}')">حذف</button>
+<button class="btn outline" onclick="editExam('${exam._id}')">
+تعديل الاختبار
+</button>
 `;
+
+if(exam.status==="draft"){
+
+buttons.innerHTML+=`
+<button class="btn danger" onclick="deleteExam('${exam._id}')">
+حذف
+</button>
+`;
+
 }
 
 item.appendChild(buttons);
 list.appendChild(item);
+
 });
 
 }catch(error){
+
 list.innerHTML=`<div class="message error">${error.message}</div>`;
-}
+
 }
 
+}
+
+// فتح نموذج اختبار جديد
 function openExamForm(){
+
 document.getElementById("editExamId").value="";
+
 document.getElementById("formTitle").textContent="إنشاء اختبار جديد";
+
 document.getElementById("examTitle").value="";
 document.getElementById("examSubject").value="";
 document.getElementById("examGrade").value="";
@@ -581,11 +632,20 @@ document.getElementById("examDuration").value=30;
 document.getElementById("examDescription").value="";
 document.getElementById("examFree").value="true";
 document.getElementById("examPrice").value=10;
+
 questions=[];
+
 renderQuestions();
 togglePrice();
+
+document.getElementById("formMessage").className="message";
+
 document.getElementById("examFormCard").classList.remove("hidden");
-document.getElementById("examFormCard").scrollIntoView({behavior:"smooth"});
+
+document.getElementById("examFormCard").scrollIntoView({
+behavior:"smooth"
+});
+
 }
 
 function closeExamForm(){
@@ -593,274 +653,434 @@ document.getElementById("examFormCard").classList.add("hidden");
 }
 
 function togglePrice(){
+
 const paid=document.getElementById("examFree").value==="false";
+
 document.getElementById("priceField").classList.toggle("hidden",!paid);
+
 }
 
+// إضافة سؤال
 function addQuestion(question=null){
+
 questions.push(question?{
+
 questionText:question.questionText,
 options:[...question.options],
 correctAnswer:question.correctAnswer,
 points:question.points||1
+
 }:{
+
 questionText:"",
 options:["",""],
 correctAnswer:0,
 points:1
+
 });
+
 renderQuestions();
+
 }
 
+// عرض الأسئلة
 function renderQuestions(){
+
 const container=document.getElementById("questionsContainer");
+
 container.innerHTML="";
 
 questions.forEach((q,index)=>{
+
 const box=document.createElement("div");
 box.className="question";
 
 const heading=document.createElement("h4");
 heading.textContent="السؤال رقم "+(index+1);
+
 box.appendChild(heading);
 
 const label=document.createElement("label");
 label.textContent="نص السؤال";
+
 box.appendChild(label);
 
 const input=document.createElement("textarea");
+
 input.value=q.questionText;
 input.placeholder="اكتب السؤال هنا";
 input.style.width="100%";
 input.style.margin="8px 0";
+
 input.addEventListener("input",()=>q.questionText=input.value);
+
 box.appendChild(input);
 
 const optionsTitle=document.createElement("p");
+
 optionsTitle.textContent="الاختيارات (حدد الإجابة الصحيحة):";
+
 box.appendChild(optionsTitle);
 
 q.options.forEach((option,optionIndex)=>{
+
 const row=document.createElement("div");
 row.className="option-row";
 
 const radio=document.createElement("input");
+
 radio.type="radio";
 radio.name="correct_"+index;
 radio.checked=q.correctAnswer===optionIndex;
+
 radio.addEventListener("change",()=>q.correctAnswer=optionIndex);
 
 const textInput=document.createElement("input");
+
 textInput.type="text";
 textInput.placeholder="الاختيار "+(optionIndex+1);
 textInput.value=option;
+
 textInput.addEventListener("input",()=>q.options[optionIndex]=textInput.value);
 
 row.append(radio,textInput);
 
 if(q.options.length>2){
+
 const remove=document.createElement("button");
+
 remove.type="button";
 remove.className="btn danger";
 remove.textContent="×";
+
 remove.addEventListener("click",()=>{
+
 q.options.splice(optionIndex,1);
-if(q.correctAnswer>=q.options.length)q.correctAnswer=0;
-else if(q.correctAnswer>optionIndex)q.correctAnswer--;
-renderQuestions();
-});
-row.appendChild(remove);
+
+if(q.correctAnswer>=q.options.length){
+q.correctAnswer=0;
+}else if(q.correctAnswer>optionIndex){
+q.correctAnswer--;
 }
+
+renderQuestions();
+
+});
+
+row.appendChild(remove);
+
+}
+
 box.appendChild(row);
+
 });
 
 const addOption=document.createElement("button");
+
 addOption.className="btn outline";
 addOption.type="button";
 addOption.textContent="+ إضافة اختيار";
+
 addOption.addEventListener("click",()=>{
+
 q.options.push("");
+
 renderQuestions();
+
 });
+
 box.appendChild(addOption);
 
 const points=document.createElement("div");
+
 points.className="field";
 points.innerHTML="<label>درجة السؤال</label>";
+
 const pointsInput=document.createElement("input");
+
 pointsInput.type="number";
 pointsInput.min="1";
 pointsInput.value=q.points;
+
 pointsInput.addEventListener("input",()=>q.points=Number(pointsInput.value));
+
 points.appendChild(pointsInput);
+
 box.appendChild(points);
 
 const removeQuestion=document.createElement("button");
+
 removeQuestion.className="btn danger";
 removeQuestion.type="button";
 removeQuestion.textContent="حذف السؤال";
+
 removeQuestion.addEventListener("click",()=>{
+
 questions.splice(index,1);
+
 renderQuestions();
+
 });
+
 box.appendChild(removeQuestion);
 
 container.appendChild(box);
+
 });
+
 }
 
+// تجهيز بيانات الاختبار
 function getFormData(){
+
 return{
+
 title:document.getElementById("examTitle").value.trim(),
+
 subject:document.getElementById("examSubject").value,
+
 grade:document.getElementById("examGrade").value,
+
 duration:Number(document.getElementById("examDuration").value),
+
 description:document.getElementById("examDescription").value.trim(),
+
 isFree:document.getElementById("examFree").value==="true",
+
 price:Number(document.getElementById("examPrice").value),
+
 questions:questions.map(q=>({
+
 questionText:q.questionText.trim(),
+
 options:q.options.map(o=>o.trim()),
+
 correctAnswer:q.correctAnswer,
+
 points:Number(q.points)
+
 }))
+
 };
+
 }
 
+// نشر أو تعديل اختبار
 async function saveExam(){
+
 const button=document.getElementById("saveExamBtn");
+
 const message=document.getElementById("formMessage");
+
 const exam=getFormData();
 
 message.className="message";
 message.textContent="";
 
 if(!exam.title||!exam.subject||!exam.grade||!exam.duration){
+
 message.className="message error";
+
 message.textContent="يرجى استكمال بيانات الاختبار.";
+
 return;
+
 }
 
 if(!exam.questions.length){
+
 message.className="message error";
+
 message.textContent="أضف سؤالًا واحدًا على الأقل.";
+
 return;
+
 }
 
 for(const q of exam.questions){
+
 if(!q.questionText||q.options.length<2||q.options.some(o=>!o)){
+
 message.className="message error";
+
 message.textContent="تأكد من كتابة السؤال وجميع الاختيارات.";
+
 return;
+
 }
+
 if(!Number.isInteger(q.correctAnswer)||q.correctAnswer<0||q.correctAnswer>=q.options.length){
+
 message.className="message error";
+
 message.textContent="حدد الإجابة الصحيحة لكل سؤال.";
+
 return;
+
 }
+
 if(!Number.isInteger(q.points)||q.points<1){
+
 message.className="message error";
+
 message.textContent="درجة كل سؤال يجب أن تكون واحدًا على الأقل.";
+
 return;
+
 }
+
 }
 
 if(!exam.isFree&&(!Number.isFinite(exam.price)||exam.price<=0)){
+
 message.className="message error";
+
 message.textContent="أدخل سعرًا صحيحًا للاختبار المدفوع.";
+
 return;
+
 }
 
 const id=document.getElementById("editExamId").value;
+
 button.disabled=true;
-button.textContent="جاري الحفظ...";
+
+button.textContent="جاري النشر...";
 
 try{
+
 if(id){
+
 await api("/exams/"+id,{
+
 method:"PATCH",
+
 body:JSON.stringify(exam)
+
 });
+
 }else{
+
 await api("/exams",{
+
 method:"POST",
+
 body:JSON.stringify(exam)
+
 });
+
 }
 
 message.className="message success";
-message.textContent="تم حفظ الاختبار بنجاح.";
+
+message.textContent=id
+?"تم تحديث الاختبار بنجاح."
+:"تم نشر الاختبار بنجاح.";
 
 await loadExams();
-setTimeout(closeExamForm,800);
+
+setTimeout(closeExamForm,1000);
 
 }catch(error){
+
 message.className="message error";
+
 message.textContent=error.message;
+
 }finally{
+
 button.disabled=false;
-button.textContent="حفظ الاختبار";
-}
+
+button.textContent=id?"حفظ التعديلات":"نشر الاختبار";
+
 }
 
+}
+
+// تعديل اختبار
 function editExam(id){
+
 const exam=exams.find(e=>e._id===id);
+
 if(!exam)return;
 
 openExamForm();
 
 document.getElementById("editExamId").value=id;
+
 document.getElementById("formTitle").textContent="تعديل الاختبار";
+
+document.getElementById("saveExamBtn").textContent="حفظ التعديلات";
+
 document.getElementById("examTitle").value=exam.title;
+
 document.getElementById("examSubject").value=exam.subject;
+
 document.getElementById("examGrade").value=exam.grade;
+
 document.getElementById("examDuration").value=exam.duration;
+
 document.getElementById("examDescription").value=exam.description||"";
+
 document.getElementById("examFree").value=String(exam.isFree);
+
 document.getElementById("examPrice").value=exam.price||0;
 
 questions=(exam.questions||[]).map(q=>({
+
 questionText:q.questionText,
+
 options:[...q.options],
+
 correctAnswer:q.correctAnswer,
+
 points:q.points||1
+
 }));
 
 renderQuestions();
+
 togglePrice();
+
 }
 
-async function submitExam(id){
-if(!confirm("هل تريد إرسال الاختبار إلى الإدارة للمراجعة؟"))return;
-
-try{
-const data=await api("/exams/"+id+"/submit",{method:"PATCH"});
-showExamMessage(data.message||"تم إرسال الاختبار للمراجعة.","success");
-await loadExams();
-}catch(error){
-showExamMessage(error.message,"error");
-}
-}
-
+// حذف اختبار مسودة
 async function deleteExam(id){
+
 if(!confirm("هل أنت متأكد من حذف هذا الاختبار؟"))return;
 
 try{
-const data=await api("/exams/"+id,{method:"DELETE"});
+
+const data=await api("/exams/"+id,{
+method:"DELETE"
+});
+
 showExamMessage(data.message||"تم حذف الاختبار.","success");
+
 await loadExams();
+
 }catch(error){
+
 showExamMessage(error.message,"error");
-}
+
 }
 
+}
+
+// عرض رسائل الاختبارات
 function showExamMessage(text,type){
+
 const box=document.getElementById("examMessage");
+
 box.className="message "+type;
+
 box.textContent=text;
+
 }
 
+// تشغيل لوحة المدرس
 loadTeacher();
+
 </script>
 
 </body>
