@@ -153,6 +153,22 @@ background:var(--gold);
 color:#171006;
 }
 
+/* حقول البحث */
+.search-input{
+flex:1;
+min-width:200px;
+padding:12px;
+border-radius:9px;
+border:1px solid var(--line);
+background:#080808;
+color:white;
+font:inherit;
+outline:none;
+}
+.search-input:focus{
+border-color:var(--gold);
+}
+
 /* الإشعارات */
 .notification{
 padding:17px 0;
@@ -277,6 +293,36 @@ h1{font-size:26px}
 <div class="card stat"><strong id="studentsCount">—</strong>طلاب مسجلون</div>
 </div>
 
+<!-- إدارة الطلاب -->
+<div class="card">
+<div class="section-title">
+<h2>إدارة الطلاب</h2>
+<button class="refresh" id="studentsRefresh">تحديث ↻</button>
+</div>
+<p class="muted">البحث عن الطلاب وإدارة حساباتهم وتغيير كلمات المرور.</p>
+
+<div style="display:flex;gap:10px;flex-wrap:wrap;margin:18px 0">
+<input
+class="search-input"
+type="search"
+id="studentSearch"
+placeholder="ابحث بالاسم أو البريد أو الهاتف..."
+autocomplete="off">
+<button class="refresh" id="studentSearchBtn">بحث</button>
+</div>
+
+<div class="tabs" id="studentTabs">
+<button class="tab active" data-student-filter="all">الكل</button>
+<button class="tab" data-student-filter="active">النشطون</button>
+<button class="tab" data-student-filter="suspended">الموقوفون</button>
+</div>
+
+<div id="studentsList">
+<div class="loading">جارٍ تحميل الطلاب...</div>
+</div>
+</div>
+
+<!-- إشعارات المنصة -->
 <div class="card">
 <div class="section-title">
 <h2>إشعارات المنصة <span id="notificationCount" class="notification-count">0</span></h2>
@@ -286,6 +332,7 @@ h1{font-size:26px}
 <div id="notificationsList"><div class="loading">جارٍ تحميل الإشعارات...</div></div>
 </div>
 
+<!-- طلبات المدرسين -->
 <div class="card">
 <div class="section-title">
 <h2>طلبات اعتماد المدرسين</h2>
@@ -295,6 +342,7 @@ h1{font-size:26px}
 <div id="pendingList"><div class="loading">جارٍ تحميل الطلبات...</div></div>
 </div>
 
+<!-- إدارة المدرسين -->
 <div class="card">
 <div class="section-title">
 <h2>إدارة المدرسين</h2>
@@ -310,6 +358,7 @@ h1{font-size:26px}
 </div>
 </main>
 
+<!-- نافذة تفاصيل الاختبار والباقة -->
 <div id="contentModal" style="
 display:none;position:fixed;inset:0;z-index:1000;
 background:rgba(0,0,0,.85);padding:20px;overflow-y:auto;">
@@ -335,13 +384,18 @@ const messageBox = document.getElementById("message");
 const pendingList = document.getElementById("pendingList");
 const allTeachers = document.getElementById("allTeachers");
 const notificationsList = document.getElementById("notificationsList");
+const studentsList = document.getElementById("studentsList");
+
 const modal = document.getElementById("contentModal");
 const modalTitle = document.getElementById("modalTitle");
 const modalContent = document.getElementById("modalContent");
 const modalActions = document.getElementById("modalActions");
 
 let teachersData = [];
+let studentsData = [];
 let currentFilter = "all";
+let currentStudentFilter = "all";
+let studentSearchValue = "";
 
 function showMessage(text,type="error"){
 messageBox.innerHTML="";
@@ -367,6 +421,7 @@ headers:{
 ...(options.headers||{})
 }
 });
+
 const data=await response.json().catch(()=>({}));
 
 if(response.status===401){
@@ -375,22 +430,204 @@ localStorage.removeItem("eduexam_user");
 location.href="login.html";
 throw new Error("انتهت جلسة الدخول.");
 }
-if(response.status===403)throw new Error("غير مسموح لك باستخدام لوحة الإدارة.");
-if(!response.ok)throw new Error(data.message||"حدث خطأ أثناء الاتصال بالخادم.");
+
+if(response.status===403){
+throw new Error(data.message||"غير مسموح لك باستخدام لوحة الإدارة.");
+}
+
+if(!response.ok){
+throw new Error(data.message||"حدث خطأ أثناء الاتصال بالخادم.");
+}
+
 return data;
 }
 
 function statusLabel(status){
-const labels={pending:"قيد المراجعة",active:"معتمد",suspended:"موقوف",rejected:"مرفوض"};
+const labels={
+pending:"قيد المراجعة",
+active:"نشط",
+suspended:"موقوف",
+rejected:"مرفوض"
+};
 return labels[status]||status;
 }
 
+// =====================================
+// الإحصائيات
+// =====================================
+
 async function loadStats(){
 const stats=await apiRequest("/admin/stats");
+
 document.getElementById("pendingCount").textContent=stats.pendingTeachers??0;
 document.getElementById("approvedCount").textContent=stats.approvedTeachers??0;
 document.getElementById("studentsCount").textContent=stats.students??0;
 }
+
+// =====================================
+// إدارة الطلاب
+// =====================================
+
+async function loadStudents(){
+studentsList.innerHTML='<div class="loading">جارٍ تحميل الطلاب...</div>';
+
+try{
+const query=studentSearchValue
+?"?search="+encodeURIComponent(studentSearchValue)
+:"";
+
+const data=await apiRequest("/admin/students"+query);
+
+studentsData=data.students||[];
+renderStudents();
+
+}catch(error){
+studentsList.innerHTML=
+`<div class="empty">${escapeHTML(error.message)}</div>`;
+}
+}
+
+function renderStudents(){
+studentsList.innerHTML="";
+
+const filtered=studentsData.filter(student=>{
+return currentStudentFilter==="all"||
+student.status===currentStudentFilter;
+});
+
+if(!filtered.length){
+studentsList.innerHTML='<div class="empty">لا توجد نتائج مطابقة.</div>';
+return;
+}
+
+filtered.forEach(student=>{
+const item=document.createElement("div");
+item.className="teacher";
+
+const actionButton=student.status==="active"
+?'<button class="suspend">إيقاف الحساب</button>'
+:student.status==="suspended"
+?'<button class="activate">إعادة التفعيل</button>'
+:"";
+
+item.innerHTML=`
+<div>
+<h3>${escapeHTML(student.name)}</h3>
+<p>البريد: ${escapeHTML(student.email)}</p>
+<p>الهاتف: ${escapeHTML(student.phone)}</p>
+<p>تاريخ التسجيل: ${
+student.createdAt
+?new Date(student.createdAt).toLocaleDateString("ar-EG")
+:"غير متوفر"
+}</p>
+<span class="status ${escapeHTML(student.status)}">
+${escapeHTML(statusLabel(student.status))}
+</span>
+</div>
+
+<div class="actions">
+${actionButton}
+<button class="refresh change-password">تغيير كلمة المرور</button>
+</div>
+`;
+
+const suspend=item.querySelector(".suspend");
+const activate=item.querySelector(".activate");
+const changePassword=item.querySelector(".change-password");
+
+if(suspend){
+suspend.onclick=()=>suspendStudent(student._id);
+}
+
+if(activate){
+activate.onclick=()=>activateStudent(student._id);
+}
+
+changePassword.onclick=()=>changeStudentPassword(student);
+
+studentsList.appendChild(item);
+});
+}
+
+async function suspendStudent(id){
+if(!confirm("هل تريد إيقاف حساب هذا الطالب؟"))return;
+
+try{
+const result=await apiRequest(
+"/admin/students/"+encodeURIComponent(id)+"/suspend",
+{method:"PATCH"}
+);
+
+showMessage(result.message,"success");
+await Promise.all([loadStudents(),loadStats()]);
+
+}catch(error){
+showMessage(error.message);
+}
+}
+
+async function activateStudent(id){
+if(!confirm("هل تريد إعادة تفعيل حساب هذا الطالب؟"))return;
+
+try{
+const result=await apiRequest(
+"/admin/students/"+encodeURIComponent(id)+"/activate",
+{method:"PATCH"}
+);
+
+showMessage(result.message,"success");
+await Promise.all([loadStudents(),loadStats()]);
+
+}catch(error){
+showMessage(error.message);
+}
+}
+
+async function changeStudentPassword(student){
+const newPassword=prompt(
+"أدخل كلمة المرور الجديدة للطالب "+student.name+
+"\nيجب ألا تقل عن 8 أحرف:"
+);
+
+if(newPassword===null)return;
+
+if(newPassword.length<8||newPassword.length>128){
+showMessage("كلمة المرور يجب أن تكون من 8 إلى 128 حرفًا.");
+return;
+}
+
+const confirmation=prompt("أعد كتابة كلمة المرور الجديدة للتأكيد:");
+
+if(confirmation===null)return;
+
+if(newPassword!==confirmation){
+showMessage("كلمتا المرور غير متطابقتين.");
+return;
+}
+
+if(!confirm("هل أنت متأكد من تغيير كلمة مرور الطالب؟")){
+return;
+}
+
+try{
+const result=await apiRequest(
+"/admin/students/"+encodeURIComponent(student._id)+"/password",
+{
+method:"PATCH",
+body:JSON.stringify({newPassword})
+}
+);
+
+showMessage(result.message||"تم تغيير كلمة المرور بنجاح.","success");
+
+}catch(error){
+showMessage(error.message);
+}
+}
+
+// =====================================
+// نافذة تفاصيل الاختبار والباقة
+// =====================================
 
 function closeContentModal(){
 modal.style.display="none";
@@ -400,32 +637,53 @@ modalActions.style.display="none";
 
 async function deleteContent(itemId,isExam){
 const type=isExam?"الاختبار":"الباقة";
-if(!confirm(`هل أنت متأكد من حذف ${type} نهائيًا؟ لا يمكن التراجع عن هذه العملية.`))return;
+
+if(!confirm(`هل أنت متأكد من حذف ${type} نهائيًا؟ لا يمكن التراجع عن هذه العملية.`)){
+return;
+}
 
 const button=document.getElementById("deleteContentBtn");
-if(button){button.disabled=true;button.textContent="جارٍ الحذف...";}
+
+if(button){
+button.disabled=true;
+button.textContent="جارٍ الحذف...";
+}
 
 try{
 const endpoint=isExam?"/admin/exams/":"/admin/packages/";
-const result=await apiRequest(endpoint+encodeURIComponent(itemId),{method:"DELETE"});
+
+const result=await apiRequest(
+endpoint+encodeURIComponent(itemId),
+{method:"DELETE"}
+);
+
 closeContentModal();
 showMessage(result.message||`تم حذف ${type} بنجاح.`,"success");
+
 await loadNotifications();
+
 }catch(error){
 showMessage(error.message);
-if(button){button.disabled=false;button.textContent="حذف "+type;}
+
+if(button){
+button.disabled=false;
+button.textContent="حذف "+type;
+}
 }
 }
 
-// فتح نافذة تفاصيل الاختبار أو الباقة
 async function openContentDetails(notification){
 const isExam=notification.type==="exam_added";
 const type=isExam?"اختبار":"باقة";
+
 const itemId=typeof notification.relatedItem==="object"
 ?notification.relatedItem?._id
 :notification.relatedItem;
 
-if(!itemId){showMessage("معرّف المحتوى غير متوفر.");return;}
+if(!itemId){
+showMessage("معرّف المحتوى غير متوفر.");
+return;
+}
 
 modal.style.display="block";
 modalTitle.textContent="تفاصيل "+type;
@@ -435,70 +693,181 @@ modalActions.style.display="none";
 
 try{
 const endpoint=isExam?"/admin/exams/":"/admin/packages/";
-const data=await apiRequest(endpoint+encodeURIComponent(itemId));
+
+const data=await apiRequest(
+endpoint+encodeURIComponent(itemId)
+);
+
 const content=isExam?data.exam:data.package;
-if(!content)throw new Error("لم يتم العثور على المحتوى.");
+
+if(!content){
+throw new Error("لم يتم العثور على المحتوى.");
+}
 
 let html=`
-<div class="detail-row"><span class="detail-label">العنوان:</span><div class="detail-value">${escapeHTML(content.title)}</div></div>
-<div class="detail-row"><span class="detail-label">المادة:</span><div class="detail-value">${escapeHTML(content.subject||"غير محدد")}</div></div>
-<div class="detail-row"><span class="detail-label">الصف الدراسي:</span><div class="detail-value">${escapeHTML(content.grade||"غير محدد")}</div></div>
-<div class="detail-row"><span class="detail-label">الوصف:</span><div class="detail-value">${escapeHTML(content.description||"لا يوجد وصف")}</div></div>
-<div class="detail-row"><span class="detail-label">السعر:</span><div class="detail-value">${content.isFree?"مجاني":escapeHTML(content.price??0)+" جنيه"}</div></div>
-<div class="detail-row"><span class="detail-label">المدرس:</span><div class="detail-value">${escapeHTML(content.teacher?.name||"غير معروف")}</div></div>
-<div class="detail-row"><span class="detail-label">الحالة:</span><div class="detail-value">${escapeHTML(content.status||"غير محددة")}</div></div>`;
+<div class="detail-row">
+<span class="detail-label">العنوان:</span>
+<div class="detail-value">${escapeHTML(content.title)}</div>
+</div>
+
+<div class="detail-row">
+<span class="detail-label">المادة:</span>
+<div class="detail-value">${escapeHTML(content.subject||"غير محدد")}</div>
+</div>
+
+<div class="detail-row">
+<span class="detail-label">الصف الدراسي:</span>
+<div class="detail-value">${escapeHTML(content.grade||"غير محدد")}</div>
+</div>
+
+<div class="detail-row">
+<span class="detail-label">الوصف:</span>
+<div class="detail-value">${escapeHTML(content.description||"لا يوجد وصف")}</div>
+</div>
+
+<div class="detail-row">
+<span class="detail-label">السعر:</span>
+<div class="detail-value">${content.isFree?"مجاني":escapeHTML(content.price??0)+" جنيه"}</div>
+</div>
+
+<div class="detail-row">
+<span class="detail-label">المدرس:</span>
+<div class="detail-value">${escapeHTML(content.teacher?.name||"غير معروف")}</div>
+</div>
+
+<div class="detail-row">
+<span class="detail-label">الحالة:</span>
+<div class="detail-value">${escapeHTML(content.status||"غير محددة")}</div>
+</div>
+`;
 
 if(isExam){
-html+=`<div class="detail-row"><span class="detail-label">مدة الاختبار:</span><div class="detail-value">${escapeHTML(content.duration??"غير محددة")} دقيقة</div></div><h3>أسئلة الاختبار</h3>`;
+
+html+=`
+<div class="detail-row">
+<span class="detail-label">مدة الاختبار:</span>
+<div class="detail-value">${escapeHTML(content.duration??"غير محددة")} دقيقة</div>
+</div>
+<h3>أسئلة الاختبار</h3>
+`;
+
 if(content.questions?.length){
+
 content.questions.forEach((question,index)=>{
-html+=`<div class="question-box"><strong>السؤال ${index+1}:</strong><p>${escapeHTML(question.text||"")}</p>`;
+html+=`
+<div class="question-box">
+<strong>السؤال ${index+1}:</strong>
+<p>${escapeHTML(question.text||"")}</p>
+`;
+
 (question.options||[]).forEach(option=>{
 const optionText=typeof option==="object"?option.text:option;
 html+=`<div class="option">${escapeHTML(optionText)}</div>`;
 });
-html+=`<p class="detail-label">الإجابة الصحيحة: ${escapeHTML(question.correctAnswer??"غير محددة")}</p></div>`;
+
+html+=`
+<p class="detail-label">
+الإجابة الصحيحة: ${escapeHTML(question.correctAnswer??"غير محددة")}
+</p>
+</div>
+`;
 });
-}else{html+='<div class="empty">لا توجد أسئلة.</div>';}
+
 }else{
+html+='<div class="empty">لا توجد أسئلة.</div>';
+}
+
+}else{
+
 html+="<h3>الاختبارات الموجودة داخل الباقة</h3>";
+
 if(content.exams?.length){
+
 content.exams.forEach((exam,index)=>{
-html+=`<div class="detail-row"><span class="detail-label">اختبار ${index+1}:</span><div class="detail-value">${escapeHTML(exam.title||"اختبار")}</div></div>`;
+html+=`
+<div class="detail-row">
+<span class="detail-label">اختبار ${index+1}:</span>
+<div class="detail-value">${escapeHTML(exam.title||"اختبار")}</div>
+</div>
+`;
 });
-}else{html+='<div class="empty">لا توجد اختبارات داخل الباقة.</div>';}
+
+}else{
+html+='<div class="empty">لا توجد اختبارات داخل الباقة.</div>';
+}
+
 html+="<h3>التكليفات الأسبوعية</h3>";
+
 if(content.weeklyAssignments?.length){
+
 content.weeklyAssignments.forEach((assignment,index)=>{
-const title=typeof assignment==="object"?assignment.title||assignment.name||"تكليف أسبوعي":assignment;
-html+=`<div class="detail-row">${escapeHTML("التكليف "+(index+1)+": "+title)}</div>`;
+const title=typeof assignment==="object"
+?assignment.title||assignment.name||"تكليف أسبوعي"
+:assignment;
+
+html+=`
+<div class="detail-row">
+${escapeHTML("التكليف "+(index+1)+": "+title)}
+</div>
+`;
 });
-}else{html+='<div class="empty">لا توجد تكليفات أسبوعية.</div>';}
+
+}else{
+html+='<div class="empty">لا توجد تكليفات أسبوعية.</div>';
+}
 }
 
 modalContent.innerHTML=html;
-modalActions.innerHTML=`<button class="danger" id="deleteContentBtn">حذف ${type} نهائيًا</button>`;
+
+modalActions.innerHTML=`
+<button class="danger" id="deleteContentBtn">
+حذف ${type} نهائيًا
+</button>
+`;
+
 modalActions.style.display="flex";
-document.getElementById("deleteContentBtn").onclick=()=>deleteContent(itemId,isExam);
+
+document.getElementById("deleteContentBtn").onclick=()=>{
+deleteContent(itemId,isExam);
+};
 
 }catch(error){
-modalContent.innerHTML=`<div class="empty">${escapeHTML(error.message||"تعذر تحميل التفاصيل.")}</div>`;
+modalContent.innerHTML=
+`<div class="empty">${escapeHTML(error.message||"تعذر تحميل التفاصيل.")}</div>`;
 }
 }
 
 document.getElementById("closeModal").onclick=closeContentModal;
-modal.onclick=event=>{if(event.target===modal)closeContentModal();};
-document.addEventListener("keydown",event=>{if(event.key==="Escape")closeContentModal();});
 
-// حذف إشعار فقط دون حذف الاختبار أو الباقة
+modal.onclick=event=>{
+if(event.target===modal)closeContentModal();
+};
+
+document.addEventListener("keydown",event=>{
+if(event.key==="Escape")closeContentModal();
+});
+
+// =====================================
+// الإشعارات
+// =====================================
+
 async function deleteNotification(notificationId,button){
-if(!confirm("هل تريد حذف هذا الإشعار فقط؟ لن يتم حذف الاختبار أو الباقة."))return;
+if(!confirm("هل تريد حذف هذا الإشعار فقط؟ لن يتم حذف الاختبار أو الباقة.")){
+return;
+}
+
 button.disabled=true;
 button.textContent="جارٍ الحذف...";
+
 try{
-const result=await apiRequest("/admin/notifications/"+encodeURIComponent(notificationId),{method:"DELETE"});
+const result=await apiRequest(
+"/admin/notifications/"+encodeURIComponent(notificationId),
+{method:"DELETE"}
+);
+
 showMessage(result.message||"تم حذف الإشعار بنجاح.","success");
 await loadNotifications();
+
 }catch(error){
 showMessage(error.message);
 button.disabled=false;
@@ -506,174 +875,337 @@ button.textContent="حذف الإشعار";
 }
 }
 
-// جلب إشعارات الاختبارات والباقات
 async function loadNotifications(){
 notificationsList.innerHTML='<div class="loading">جارٍ تحميل الإشعارات...</div>';
+
 try{
 const data=await apiRequest("/admin/notifications");
+
 document.getElementById("notificationCount").textContent=data.unreadCount??0;
+
 notificationsList.innerHTML="";
+
 if(!data.notifications?.length){
 notificationsList.innerHTML='<div class="empty">لا توجد إشعارات حتى الآن.</div>';
 return;
 }
+
 data.notifications.forEach(notification=>{
 const item=document.createElement("div");
 item.className="notification";
+
 const isExam=notification.type==="exam_added";
 const typeLabel=isExam?"إضافة اختبار جديد":"إضافة باقة جديدة";
 const badgeClass=isExam?"exam":"package";
 const teacherName=notification.teacher?.name||"مدرس غير معروف";
-const date=notification.createdAt?new Date(notification.createdAt).toLocaleString("ar-EG"):"غير متوفر";
+
+const date=notification.createdAt
+?new Date(notification.createdAt).toLocaleString("ar-EG")
+:"غير متوفر";
 
 const main=document.createElement("div");
 main.className="notification-main";
 main.setAttribute("role","button");
 main.setAttribute("tabindex","0");
+
 main.innerHTML=`
 <span class="notification-badge ${badgeClass}">${typeLabel}</span>
 <h3>${escapeHTML(notification.title||typeLabel)}</h3>
 <p>${escapeHTML(notification.message||"تمت إضافة محتوى جديد للمنصة.")}</p>
 <p>المدرس: ${escapeHTML(teacherName)}</p>
-<div class="notification-date">تاريخ الإضافة: ${escapeHTML(date)}</div>`;
-main.addEventListener("click",()=>openContentDetails(notification));
+<div class="notification-date">تاريخ الإضافة: ${escapeHTML(date)}</div>
+`;
+
+main.addEventListener("click",()=>{
+openContentDetails(notification);
+});
+
 main.addEventListener("keydown",event=>{
-if(event.key==="Enter"||event.key===" "){event.preventDefault();openContentDetails(notification);}
+if(event.key==="Enter"||event.key===" "){
+event.preventDefault();
+openContentDetails(notification);
+}
 });
 
 const actions=document.createElement("div");
 actions.className="notification-actions";
+
 const deleteButton=document.createElement("button");
 deleteButton.className="danger small-danger";
 deleteButton.textContent="حذف الإشعار";
+
 deleteButton.addEventListener("click",event=>{
 event.stopPropagation();
 deleteNotification(notification._id,deleteButton);
 });
+
 actions.appendChild(deleteButton);
 item.appendChild(main);
 item.appendChild(actions);
+
 notificationsList.appendChild(item);
 });
+
 }catch(error){
 notificationsList.innerHTML='<div class="empty">تعذر تحميل الإشعارات.</div>';
 throw error;
 }
 }
 
+// =====================================
+// المدرسون
+// =====================================
+
 async function loadPending(){
 pendingList.innerHTML='<div class="loading">جارٍ تحميل الطلبات...</div>';
+
 const data=await apiRequest("/admin/teachers/pending");
+
 pendingList.innerHTML="";
+
 if(!data.teachers?.length){
 pendingList.innerHTML='<div class="empty">لا توجد طلبات معلقة.</div>';
 return;
 }
+
 data.teachers.forEach(teacher=>{
 const item=document.createElement("div");
 item.className="teacher";
+
 item.innerHTML=`
-<div><h3>${escapeHTML(teacher.name)}</h3>
+<div>
+<h3>${escapeHTML(teacher.name)}</h3>
 <p>البريد: ${escapeHTML(teacher.email)}</p>
 <p>الهاتف: ${escapeHTML(teacher.phone)}</p>
 <p>تاريخ التسجيل: ${teacher.createdAt?new Date(teacher.createdAt).toLocaleDateString("ar-EG"):"غير متوفر"}</p>
-<span class="status pending">قيد المراجعة</span></div>
-<div class="actions"><button class="approve">اعتماد</button><button class="reject">رفض</button></div>`;
+<span class="status pending">قيد المراجعة</span>
+</div>
+<div class="actions">
+<button class="approve">اعتماد</button>
+<button class="reject">رفض</button>
+</div>
+`;
+
 item.querySelector(".approve").onclick=()=>approveTeacher(teacher._id);
 item.querySelector(".reject").onclick=()=>rejectTeacher(teacher._id);
+
 pendingList.appendChild(item);
 });
 }
 
 async function loadTeachers(){
 allTeachers.innerHTML='<div class="loading">جارٍ تحميل المدرسين...</div>';
+
 const data=await apiRequest("/admin/teachers");
+
 teachersData=data.teachers||[];
+
 renderTeachers();
 }
 
 function renderTeachers(){
 allTeachers.innerHTML="";
-const filtered=teachersData.filter(teacher=>currentFilter==="all"||teacher.status===currentFilter);
+
+const filtered=teachersData.filter(teacher=>
+currentFilter==="all"||teacher.status===currentFilter
+);
+
 if(!filtered.length){
 allTeachers.innerHTML='<div class="empty">لا توجد حسابات في هذه القائمة.</div>';
 return;
 }
+
 filtered.forEach(teacher=>{
 const item=document.createElement("div");
 item.className="teacher";
+
 let actionButton="";
-if(teacher.status==="active")actionButton='<button class="suspend">إيقاف الحساب</button>';
-else if(teacher.status==="suspended")actionButton='<button class="activate">إعادة التفعيل</button>';
+
+if(teacher.status==="active"){
+actionButton='<button class="suspend">إيقاف الحساب</button>';
+}else if(teacher.status==="suspended"){
+actionButton='<button class="activate">إعادة التفعيل</button>';
+}
+
 item.innerHTML=`
-<div><h3>${escapeHTML(teacher.name)}</h3>
+<div>
+<h3>${escapeHTML(teacher.name)}</h3>
 <p>البريد: ${escapeHTML(teacher.email)}</p>
 <p>الهاتف: ${escapeHTML(teacher.phone)}</p>
-<span class="status ${escapeHTML(teacher.status)}">${escapeHTML(statusLabel(teacher.status))}</span></div>
-<div class="actions">${actionButton}</div>`;
+<span class="status ${escapeHTML(teacher.status)}">
+${escapeHTML(statusLabel(teacher.status))}
+</span>
+</div>
+<div class="actions">${actionButton}</div>
+`;
+
 const suspend=item.querySelector(".suspend");
 const activate=item.querySelector(".activate");
+
 if(suspend)suspend.onclick=()=>suspendTeacher(teacher._id);
 if(activate)activate.onclick=()=>activateTeacher(teacher._id);
+
 allTeachers.appendChild(item);
 });
 }
 
 async function approveTeacher(id){
 if(!confirm("هل تريد اعتماد هذا المدرس؟"))return;
+
 try{
-const result=await apiRequest("/admin/teachers/"+encodeURIComponent(id)+"/approve",{method:"PATCH"});
-showMessage(result.message,"success");await refreshAll();
-}catch(error){showMessage(error.message);}
+const result=await apiRequest(
+"/admin/teachers/"+encodeURIComponent(id)+"/approve",
+{method:"PATCH"}
+);
+
+showMessage(result.message,"success");
+await refreshAll();
+
+}catch(error){
+showMessage(error.message);
 }
+}
+
 async function rejectTeacher(id){
 if(!confirm("هل أنت متأكد من رفض طلب المدرس؟"))return;
+
 try{
-const result=await apiRequest("/admin/teachers/"+encodeURIComponent(id)+"/reject",{method:"PATCH"});
-showMessage(result.message,"success");await refreshAll();
-}catch(error){showMessage(error.message);}
+const result=await apiRequest(
+"/admin/teachers/"+encodeURIComponent(id)+"/reject",
+{method:"PATCH"}
+);
+
+showMessage(result.message,"success");
+await refreshAll();
+
+}catch(error){
+showMessage(error.message);
 }
+}
+
 async function suspendTeacher(id){
 if(!confirm("هل تريد إيقاف حساب هذا المدرس؟"))return;
+
 try{
-const result=await apiRequest("/admin/teachers/"+encodeURIComponent(id)+"/suspend",{method:"PATCH"});
-showMessage(result.message,"success");await refreshAll();
-}catch(error){showMessage(error.message);}
+const result=await apiRequest(
+"/admin/teachers/"+encodeURIComponent(id)+"/suspend",
+{method:"PATCH"}
+);
+
+showMessage(result.message,"success");
+await refreshAll();
+
+}catch(error){
+showMessage(error.message);
 }
+}
+
 async function activateTeacher(id){
 if(!confirm("هل تريد إعادة تفعيل حساب هذا المدرس؟"))return;
+
 try{
-const result=await apiRequest("/admin/teachers/"+encodeURIComponent(id)+"/activate",{method:"PATCH"});
-showMessage(result.message,"success");await refreshAll();
-}catch(error){showMessage(error.message);}
+const result=await apiRequest(
+"/admin/teachers/"+encodeURIComponent(id)+"/activate",
+{method:"PATCH"}
+);
+
+showMessage(result.message,"success");
+await refreshAll();
+
+}catch(error){
+showMessage(error.message);
 }
+}
+
+// =====================================
+// التحديث والأحداث
+// =====================================
 
 async function refreshAll(){
-try{await Promise.all([loadStats(),loadPending(),loadTeachers(),loadNotifications()]);}
-catch(error){showMessage(error.message);}
+try{
+await Promise.all([
+loadStats(),
+loadPending(),
+loadTeachers(),
+loadStudents(),
+loadNotifications()
+]);
+}catch(error){
+showMessage(error.message);
+}
 }
 
-document.querySelectorAll(".tab").forEach(button=>{
+// فلاتر المدرسين
+document.querySelectorAll(".tab[data-filter]").forEach(button=>{
 button.addEventListener("click",()=>{
-document.querySelectorAll(".tab").forEach(tab=>tab.classList.remove("active"));
+document.querySelectorAll(".tab[data-filter]").forEach(tab=>{
+tab.classList.remove("active");
+});
+
 button.classList.add("active");
 currentFilter=button.dataset.filter;
+
 renderTeachers();
 });
 });
+
+// فلاتر الطلاب
+document.querySelectorAll("[data-student-filter]").forEach(button=>{
+button.addEventListener("click",()=>{
+document.querySelectorAll("[data-student-filter]").forEach(tab=>{
+tab.classList.remove("active");
+});
+
+button.classList.add("active");
+currentStudentFilter=button.dataset.studentFilter;
+
+renderStudents();
+});
+});
+
+// البحث عن الطلاب
+async function searchStudents(){
+studentSearchValue=document.getElementById("studentSearch").value.trim();
+await loadStudents();
+}
+
+document.getElementById("studentSearchBtn").onclick=searchStudents;
+
+document.getElementById("studentSearch").addEventListener("keydown",event=>{
+if(event.key==="Enter"){
+event.preventDefault();
+searchStudents();
+}
+});
+
+// تحديث الأقسام
 document.getElementById("refreshBtn").onclick=refreshAll;
 document.getElementById("teachersRefresh").onclick=refreshAll;
+
+document.getElementById("studentsRefresh").onclick=loadStudents;
+
 document.getElementById("notificationsRefresh").onclick=async()=>{
-try{await loadNotifications();showMessage("تم تحديث الإشعارات.","success");}
-catch(error){showMessage(error.message);}
+try{
+await loadNotifications();
+showMessage("تم تحديث الإشعارات.","success");
+}catch(error){
+showMessage(error.message);
+}
 };
+
+// تسجيل الخروج
 document.getElementById("logoutBtn").onclick=()=>{
 localStorage.removeItem("eduexam_token");
 localStorage.removeItem("eduexam_user");
 location.href="login.html";
 };
-if(!token){location.href="login.html";}
-else{refreshAll();}
+
+// بدء التشغيل
+if(!token){
+location.href="login.html";
+}else{
+refreshAll();
+}
 </script>
 </body>
 </html>
