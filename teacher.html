@@ -1,35 +1,389 @@
 <!doctype html>
 <html lang="ar" dir="rtl">
 <head>
-<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="theme-color" content="#080808"><title>لوحة المدرس | EduExam</title>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#080808">
+<title>لوحة المدرس | EduExam</title>
+
 <style>
-:root{--bg:#080808;--panel:#121212;--panel2:#191919;--gold:#d6a632;--gold2:#f4cc68;--text:#f5f2e9;--muted:#aaa397;--line:#3a2d12;--green:#4caf72}
-*{box-sizing:border-box}html{scroll-behavior:smooth}body{margin:0;background:radial-gradient(ellipse at top,#211909 0,#080808 48%);color:var(--text);font-family:Tahoma,Arial,sans-serif;line-height:1.7}
-a{color:inherit;text-decoration:none}button,input,select{font:inherit}.container{width:min(1120px,92%);margin:auto}
-header{border-bottom:1px solid var(--line);background:#090909eF;position:sticky;top:0;z-index:5;backdrop-filter:blur(12px)}
-.nav{height:76px;display:flex;align-items:center;justify-content:space-between;gap:18px}.brand{display:flex;align-items:center;gap:10px;font-size:25px;font-weight:800}.brand-mark{width:42px;height:42px;border:2px solid var(--gold);border-radius:13px;display:grid;place-items:center;color:var(--gold);font-size:22px;box-shadow:0 0 18px #d6a63222}.brand span:last-child{color:var(--gold)}
-nav{display:flex;align-items:center;gap:22px;color:#d4cdbf;font-size:14px}nav a:hover{color:var(--gold2)}
-.actions{display:flex;gap:10px}.btn{border:1px solid var(--gold);border-radius:10px;padding:10px 17px;background:linear-gradient(135deg,var(--gold2),var(--gold));color:#171006;font-weight:700;cursor:pointer;display:inline-block}.btn.outline{background:transparent;color:var(--gold2)}.btn:hover{filter:brightness(1.12);transform:translateY(-1px)}
-.hero{padding:78px 0 55px;display:grid;grid-template-columns:1.2fr .8fr;align-items:center;gap:45px}.eyebrow{color:var(--gold2);font-weight:700}.hero h1{font-size:clamp(34px,5vw,58px);line-height:1.25;margin:12px 0}.hero h1 b{color:var(--gold2)}.hero p{color:var(--muted);font-size:18px;max-width:650px}.hero-card,.card{background:linear-gradient(145deg,#19150d,#101010 65%);border:1px solid var(--line);border-radius:18px;padding:24px;box-shadow:0 16px 45px #0007}.hero-symbol{height:260px;display:grid;place-items:center;font-size:110px;color:var(--gold);text-shadow:0 0 35px #d6a63255}
-.section{padding:34px 0 58px}.section-head{display:flex;justify-content:space-between;align-items:end;margin-bottom:18px}.section h2{margin:0;font-size:27px}.section-head p{margin:0;color:var(--muted)}.grid{display:grid;grid-template-columns:repeat(3,1fr);gap:16px}.card h3{margin:0 0 8px;color:var(--gold2)}.card p{color:var(--muted);margin:0 0 15px}.tag{display:inline-block;border:1px solid var(--line);border-radius:30px;padding:3px 10px;color:var(--gold2);font-size:12px;margin:3px}
-.form-wrap{min-height:calc(100vh - 76px);display:grid;place-items:center;padding:40px 0}.form-card{width:min(480px,100%)}.form-card h1{margin-top:0}.field{margin:14px 0}.field label{display:block;margin-bottom:6px;color:#ded5c3}.field input,.field select{width:100%;background:#090909;border:1px solid #51401c;border-radius:9px;padding:12px;color:var(--text);outline:none}.field input:focus,.field select:focus{border-color:var(--gold2)}
-.notice{padding:12px 14px;border:1px solid var(--line);background:#211909;border-radius:10px;color:#e8d5a5;margin:14px 0}.muted{color:var(--muted)}.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:14px;margin:25px 0}.stat strong{display:block;font-size:28px;color:var(--gold2)}.list{padding:0;list-style:none}.list li{padding:13px 0;border-bottom:1px solid #2c2415;display:flex;justify-content:space-between;gap:12px}.price{font-size:23px;color:var(--gold2);font-weight:800}
-footer{border-top:1px solid var(--line);padding:24px 0;color:var(--muted);text-align:center;font-size:13px}
-@media(max-width:800px){.nav{height:auto;min-height:70px;flex-wrap:wrap;padding:12px 0}nav{order:3;width:100%;overflow:auto;padding-bottom:5px}.hero{grid-template-columns:1fr;padding-top:45px}.hero-symbol{height:150px;font-size:80px}.grid{grid-template-columns:1fr}.stats{grid-template-columns:1fr}.actions .btn{padding:8px 11px;font-size:12px}}
+:root{
+--bg:#080808;
+--panel:#121212;
+--panel2:#191919;
+--gold:#d6a632;
+--gold2:#f4cc68;
+--text:#f5f2e9;
+--muted:#aaa397;
+--line:#3a2d12;
+--green:#4caf72;
+--red:#e05a5a;
+}
+*{box-sizing:border-box}
+body{
+margin:0;
+background:radial-gradient(ellipse at top,#211909 0,#080808 48%);
+color:var(--text);
+font-family:Tahoma,Arial,sans-serif;
+line-height:1.7;
+}
+a{color:inherit;text-decoration:none}
+button{font:inherit}
+.container{width:min(1120px,92%);margin:auto}
+header{
+border-bottom:1px solid var(--line);
+background:#090909ef;
+position:sticky;
+top:0;
+z-index:5;
+}
+.nav{
+min-height:76px;
+display:flex;
+align-items:center;
+justify-content:space-between;
+gap:15px;
+}
+.brand{
+display:flex;
+align-items:center;
+gap:10px;
+font-size:25px;
+font-weight:800;
+}
+.brand-mark{
+width:42px;
+height:42px;
+border:2px solid var(--gold);
+border-radius:13px;
+display:grid;
+place-items:center;
+color:var(--gold);
+font-size:22px;
+}
+.brand span:last-child{color:var(--gold)}
+.btn{
+border:1px solid var(--gold);
+border-radius:10px;
+padding:10px 17px;
+background:linear-gradient(135deg,var(--gold2),var(--gold));
+color:#171006;
+font-weight:700;
+cursor:pointer;
+}
+.btn.outline{
+background:transparent;
+color:var(--gold2);
+}
+.btn:hover{filter:brightness(1.12)}
+main{padding:40px 0 65px}
+.welcome{
+margin-bottom:25px;
+}
+.eyebrow{
+color:var(--gold2);
+font-weight:700;
+}
+h1{font-size:32px;margin:8px 0}
+.muted{color:var(--muted)}
+.grid{
+display:grid;
+grid-template-columns:repeat(3,1fr);
+gap:16px;
+margin:22px 0;
+}
+.card{
+background:linear-gradient(145deg,#19150d,#101010 65%);
+border:1px solid var(--line);
+border-radius:16px;
+padding:22px;
+}
+.card h3{color:var(--gold2);margin:0 0 8px}
+.card p{color:var(--muted);margin:0 0 15px}
+.stat strong{
+display:block;
+font-size:27px;
+color:var(--gold2);
+}
+.notice{
+padding:14px;
+border:1px solid var(--line);
+background:#211909;
+border-radius:10px;
+color:#e8d5a5;
+margin:15px 0;
+}
+.status{
+display:inline-block;
+padding:4px 12px;
+border-radius:20px;
+font-size:13px;
+font-weight:bold;
+}
+.active{background:#163522;color:#75d99a}
+.pending{background:#3b2d10;color:#f4cc68}
+.suspended,.rejected{background:#401919;color:#ff8888}
+.profile-row{
+padding:12px 0;
+border-bottom:1px solid #302718;
+display:flex;
+justify-content:space-between;
+gap:15px;
+}
+.profile-row span:first-child{color:var(--muted)}
+.actions{display:flex;gap:10px;align-items:center}
+.hidden{display:none!important}
+.loading{
+text-align:center;
+padding:70px 15px;
+color:var(--gold2);
+}
+.error{
+color:#ff8888;
+background:#291414;
+border:1px solid #632929;
+padding:15px;
+border-radius:10px;
+}
+footer{
+border-top:1px solid var(--line);
+padding:24px 0;
+color:var(--muted);
+text-align:center;
+font-size:13px;
+}
+@media(max-width:750px){
+.nav{flex-wrap:wrap;padding:12px 0}
+.grid{grid-template-columns:1fr}
+h1{font-size:26px}
+.actions{flex-wrap:wrap}
+}
 </style>
 </head>
-<body>
-<header><div class="container nav">
-<a class="brand" href="index.html"><span class="brand-mark">✦</span>Edu<span>Exam</span></a>
-<nav><a href="index.html">الرئيسية</a><a href="index.html#stages">المراحل الدراسية</a><a href="index.html#plans">الباقات</a><a href="index.html#exams">الاختبارات</a></nav>
-<div class="actions"><a class="btn outline" href="login.html">تسجيل الدخول</a><a class="btn" href="register.html">إنشاء حساب</a></div>
-</div></header>
 
-<main class="container section"><div class="eyebrow">لوحة المدرس</div><h1>إدارة المحتوى التعليمي</h1><div class="notice">حساب المدرس يحتاج إلى موافقة الإدارة قبل نشر الصفحة أو المحتوى.</div>
-<div class="grid"><div class="card"><h3>إنشاء باقة</h3><p>أنشئ باقة تضم مجموعة اختبارات وواجبات أسبوعية بداخلها، وحدد السعر أو اجعلها مجانية.</p><button class="btn" onclick="demo('إنشاء الباقة سيتاح بعد اعتماد الحساب وربط النظام الخلفي.')">إنشاء باقة</button></div>
-<div class="card"><h3>إنشاء اختبار منفصل</h3><p>أنشئ اختبارًا مستقلًا وحدد إن كان مجانيًا أو مدفوعًا، مع إعداد وقت الاختبار ودرجاته.</p><button class="btn" onclick="demo('سيتم بناء محرر الاختبارات في المرحلة التالية.')">إنشاء اختبار</button></div>
-<div class="card"><h3>صفحتي الشخصية</h3><p>أضف صورتك وتخصصك والصفوف التي تدرسها ونبذة تعريفية عنك.</p><button class="btn outline" onclick="demo('سيتم إضافة محرر صفحة المدرس لاحقًا.')">تعديل الصفحة</button></div></div></main>
-<footer><div class="container">© 2027 EduExam — منصة تعليمية متكاملة</div></footer>
-<script>function demo(t){alert(t)}</script>
-</body></html>
+<body>
+
+<header>
+<div class="container nav">
+<a class="brand" href="index.html">
+<span class="brand-mark">✦</span>
+Edu<span>Exam</span>
+</a>
+
+<div class="actions">
+<a class="btn outline" href="index.html">الموقع الرئيسي</a>
+<button class="btn" onclick="logout()">تسجيل الخروج</button>
+</div>
+</div>
+</header>
+
+<main class="container">
+
+<div id="loading" class="loading">
+جاري تحميل بيانات حسابك...
+</div>
+
+<div id="dashboard" class="hidden">
+
+<div class="welcome">
+<div class="eyebrow">لوحة المدرس</div>
+<h1>أهلاً بك يا أستاذ <span id="teacherName">...</span> 👋</h1>
+<p class="muted">من هنا يمكنك إدارة حسابك ومحتواك التعليمي على EduExam.</p>
+</div>
+
+<div id="accountNotice" class="notice hidden"></div>
+
+<div class="grid">
+
+<div class="card stat">
+<h3>حالة الحساب</h3>
+<strong id="accountStatus">...</strong>
+<p>حالة اعتماد حساب المدرس.</p>
+</div>
+
+<div class="card stat">
+<h3>الاختبارات</h3>
+<strong>0</strong>
+<p>سيتم ربط الاختبارات قريبًا.</p>
+</div>
+
+<div class="card stat">
+<h3>الباقات</h3>
+<strong>0</strong>
+<p>سيتم ربط الباقات قريبًا.</p>
+</div>
+
+</div>
+
+<div class="card">
+<h3>بيانات حسابي</h3>
+
+<div class="profile-row">
+<span>الاسم</span>
+<strong id="profileName">...</strong>
+</div>
+
+<div class="profile-row">
+<span>البريد الإلكتروني</span>
+<strong id="profileEmail">...</strong>
+</div>
+
+<div class="profile-row">
+<span>رقم الهاتف</span>
+<strong id="profilePhone">...</strong>
+</div>
+
+<div class="profile-row">
+<span>نوع الحساب</span>
+<strong>مدرس</strong>
+</div>
+
+<div class="profile-row">
+<span>حالة الحساب</span>
+<strong id="profileStatus">...</strong>
+</div>
+</div>
+
+<div class="grid">
+
+<div class="card">
+<h3>إنشاء باقة</h3>
+<p>أنشئ باقة تضم مجموعة من الاختبارات وحدد سعرها أو اجعلها مجانية.</p>
+<button class="btn" onclick="comingSoon()">قريبًا</button>
+</div>
+
+<div class="card">
+<h3>إنشاء اختبار</h3>
+<p>أنشئ اختبارًا وحدد الأسئلة والوقت والدرجات والسعر.</p>
+<button class="btn" onclick="comingSoon()">قريبًا</button>
+</div>
+
+<div class="card">
+<h3>صفحتي الشخصية</h3>
+<p>إضافة صورتك وتخصصك والصفوف التي تدرسها ونبذة عنك.</p>
+<button class="btn outline" onclick="comingSoon()">قريبًا</button>
+</div>
+
+</div>
+
+</div>
+
+<div id="errorBox" class="hidden"></div>
+
+</main>
+
+<footer>
+<div class="container">
+© 2027 EduExam — منصة تعليمية متكاملة
+</div>
+</footer>
+
+<script>
+const API_URL = "https://eduexam-backend.vercel.app/api";
+
+const token = localStorage.getItem("eduexam_token");
+
+function logout(){
+localStorage.removeItem("eduexam_token");
+localStorage.removeItem("eduexam_user");
+location.href = "login.html";
+}
+
+function comingSoon(){
+alert("الميزة دي هتكون متاحة بعد ربط نظام الاختبارات والباقات.");
+}
+
+function showError(message){
+document.getElementById("loading").classList.add("hidden");
+
+const box = document.getElementById("errorBox");
+box.classList.remove("hidden");
+box.innerHTML = `
+<div class="error">
+${message}
+<br><br>
+<a class="btn outline" href="login.html">العودة لتسجيل الدخول</a>
+</div>`;
+}
+
+function getStatus(status){
+const statuses = {
+active: ["نشط","active"],
+pending: ["في انتظار الموافقة","pending"],
+suspended: ["موقوف","suspended"],
+rejected: ["مرفوض","rejected"]
+};
+
+return statuses[status] || ["غير معروف","pending"];
+}
+
+async function loadTeacher(){
+
+if(!token){
+location.href = "login.html";
+return;
+}
+
+try{
+
+const response = await fetch(`${API_URL}/auth/me`,{
+method:"GET",
+headers:{
+"Authorization":`Bearer ${token}`,
+"Content-Type":"application/json"
+}
+});
+
+const data = await response.json();
+
+if(!response.ok){
+throw new Error(data.message || "تعذر التحقق من الحساب.");
+}
+
+const user = data.user || data;
+
+if(user.role !== "teacher"){
+showError("هذا الحساب غير مخصص للمدرسين.");
+return;
+}
+
+document.getElementById("teacherName").textContent = user.name || "مدرسنا";
+
+document.getElementById("profileName").textContent = user.name || "غير متوفر";
+document.getElementById("profileEmail").textContent = user.email || "غير متوفر";
+document.getElementById("profilePhone").textContent = user.phone || "غير متوفر";
+
+const status = getStatus(user.status);
+
+document.getElementById("accountStatus").textContent = status[0];
+document.getElementById("profileStatus").innerHTML =
+`<span class="status ${status[1]}">${status[0]}</span>`;
+
+if(user.status === "pending"){
+const notice = document.getElementById("accountNotice");
+notice.textContent = "حسابك في انتظار موافقة الإدارة. ستتمكن من استخدام أدوات المدرس بعد اعتماد حسابك.";
+notice.classList.remove("hidden");
+}
+
+if(user.status === "suspended"){
+const notice = document.getElementById("accountNotice");
+notice.textContent = "تم إيقاف حسابك مؤقتًا. يرجى التواصل مع إدارة المنصة.";
+notice.classList.remove("hidden");
+}
+
+document.getElementById("loading").classList.add("hidden");
+document.getElementById("dashboard").classList.remove("hidden");
+
+}catch(error){
+
+showError(error.message || "حدث خطأ أثناء الاتصال بالخادم.");
+
+}
+
+}
+
+loadTeacher();
+</script>
+
+</body>
+</html>
