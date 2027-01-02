@@ -48,9 +48,10 @@ font:inherit;
 cursor:pointer;
 border:0;
 border-radius:9px;
-padding:10px 17px;
+padding:10px 15px;
 font-weight:bold;
 }
+button:disabled{opacity:.5;cursor:not-allowed}
 .logout{
 background:transparent;
 border:1px solid var(--gold);
@@ -71,6 +72,7 @@ background:linear-gradient(145deg,#19150d,#101010 65%);
 border:1px solid var(--line);
 border-radius:16px;
 padding:22px;
+margin-bottom:20px;
 }
 .stat strong{
 display:block;
@@ -100,10 +102,26 @@ flex-wrap:wrap;
 .teacher:last-child{border:0}
 .teacher h3{margin:0;color:var(--gold2)}
 .teacher p{margin:3px 0;color:var(--muted);font-size:14px}
-.approve{
-background:var(--green);
-color:white;
+.actions{
+display:flex;
+gap:8px;
+flex-wrap:wrap;
 }
+.approve{background:var(--green);color:white}
+.reject{background:#8f2929;color:white}
+.suspend{background:#a45b24;color:white}
+.activate{background:#247b49;color:white}
+.status{
+display:inline-block;
+padding:3px 10px;
+border-radius:20px;
+font-size:12px;
+margin-top:7px;
+}
+.status.pending{background:#55451d;color:#ffe39a}
+.status.active{background:#174c2c;color:#a4efbd}
+.status.suspended{background:#542525;color:#ffb4b4}
+.status.rejected{background:#383838;color:#ccc}
 .message{
 padding:13px;
 border-radius:10px;
@@ -113,6 +131,21 @@ border:1px solid var(--line);
 }
 .empty{text-align:center;padding:25px;color:var(--muted)}
 .loading{text-align:center;padding:25px;color:var(--gold2)}
+.tabs{
+display:flex;
+gap:9px;
+flex-wrap:wrap;
+margin:20px 0;
+}
+.tab{
+background:#1b1811;
+border:1px solid var(--line);
+color:var(--gold2);
+}
+.tab.active{
+background:var(--gold);
+color:#171006;
+}
 footer{
 border-top:1px solid var(--line);
 padding:22px;
@@ -140,7 +173,7 @@ h1{font-size:26px}
 
 <div class="eyebrow">لوحة التحكم الرئيسية</div>
 <h1>مرحباً بك في لوحة الإدارة 👋</h1>
-<p class="muted">من هنا يمكنك متابعة المنصة وإدارة طلبات اعتماد المدرسين.</p>
+<p class="muted">إدارة المدرسين والطلاب ومتابعة المنصة.</p>
 
 <div id="message"></div>
 
@@ -149,29 +182,49 @@ h1{font-size:26px}
 <strong id="pendingCount">—</strong>
 طلبات مدرسين معلقة
 </div>
-
 <div class="card stat">
 <strong id="approvedCount">—</strong>
 مدرسون معتمدون
 </div>
-
 <div class="card stat">
 <strong id="studentsCount">—</strong>
 طلاب مسجلون
 </div>
 </div>
 
+<!-- طلبات الاعتماد -->
 <div class="card">
 <div class="section-title">
 <h2>طلبات اعتماد المدرسين</h2>
-<button class="refresh" id="refreshBtn">تحديث البيانات ↻</button>
+<button class="refresh" id="refreshBtn">تحديث ↻</button>
 </div>
 
-<p class="muted">راجع بيانات المدرسين ووافق على الحسابات المناسبة.</p>
+<p class="muted">مراجعة طلبات المدرسين الجدد.</p>
 
-<div id="teachersList">
+<div id="pendingList">
 <div class="loading">جارٍ تحميل الطلبات...</div>
 </div>
+</div>
+
+<!-- إدارة المدرسين -->
+<div class="card">
+
+<div class="section-title">
+<h2>إدارة المدرسين</h2>
+<button class="refresh" id="teachersRefresh">تحديث ↻</button>
+</div>
+
+<div class="tabs">
+<button class="tab active" data-filter="all">الكل</button>
+<button class="tab" data-filter="active">المعتمدون</button>
+<button class="tab" data-filter="suspended">الموقوفون</button>
+<button class="tab" data-filter="rejected">المرفوضون</button>
+</div>
+
+<div id="allTeachers">
+<div class="loading">جارٍ تحميل المدرسين...</div>
+</div>
+
 </div>
 
 </main>
@@ -182,25 +235,26 @@ h1{font-size:26px}
 
 <script>
 const API_URL = "https://eduexam-backend.vercel.app/api";
-
 const token = localStorage.getItem("eduexam_token");
 
 const messageBox = document.getElementById("message");
-const teachersList = document.getElementById("teachersList");
+const pendingList = document.getElementById("pendingList");
+const allTeachers = document.getElementById("allTeachers");
 
-function showMessage(text, type = "error") {
-messageBox.innerHTML = "";
+let teachersData = [];
+let currentFilter = "all";
 
-const box = document.createElement("div");
-box.className = "message";
-box.style.color = type === "success" ? "#8ee0a8" : "#ffaaaa";
-box.textContent = text;
-
+function showMessage(text,type="error"){
+messageBox.innerHTML="";
+const box=document.createElement("div");
+box.className="message";
+box.style.color=type==="success"?"#8ee0a8":"#ffaaaa";
+box.textContent=text;
 messageBox.appendChild(box);
 }
 
-function escapeHTML(value) {
-return String(value ?? "").replace(/[&<>"']/g, char => ({
+function escapeHTML(value){
+return String(value??"").replace(/[&<>"']/g,char=>({
 "&":"&amp;",
 "<":"&lt;",
 ">":"&gt;",
@@ -209,137 +263,257 @@ return String(value ?? "").replace(/[&<>"']/g, char => ({
 })[char]);
 }
 
-async function apiRequest(path, options = {}) {
-const response = await fetch(API_URL + path, {
+async function apiRequest(path,options={}){
+const response=await fetch(API_URL+path,{
 ...options,
-headers: {
-"Content-Type": "application/json",
-"Authorization": "Bearer " + token,
-...(options.headers || {})
+headers:{
+"Content-Type":"application/json",
+"Authorization":"Bearer "+token,
+...(options.headers||{})
 }
 });
 
-const data = await response.json().catch(() => ({}));
+const data=await response.json().catch(()=>({}));
 
-if (response.status === 401) {
+if(response.status===401){
 localStorage.removeItem("eduexam_token");
 localStorage.removeItem("eduexam_user");
-location.href = "login.html";
-throw new Error("انتهت جلسة الدخول. سجل دخولك مرة أخرى.");
+location.href="login.html";
+throw new Error("انتهت جلسة الدخول.");
 }
 
-if (response.status === 403) {
-throw new Error("هذا الحساب غير مسموح له بدخول لوحة الإدارة.");
+if(response.status===403){
+throw new Error("غير مسموح لك باستخدام لوحة الإدارة.");
 }
 
-if (!response.ok) {
-throw new Error(data.message || "حدث خطأ أثناء الاتصال بالخادم.");
+if(!response.ok){
+throw new Error(data.message||"حدث خطأ أثناء الاتصال بالخادم.");
 }
 
 return data;
 }
 
-async function loadDashboard() {
-teachersList.innerHTML = '<div class="loading">جارٍ تحميل البيانات...</div>';
-messageBox.innerHTML = "";
-
-try {
-const [stats, pending] = await Promise.all([
-apiRequest("/admin/stats"),
-apiRequest("/admin/teachers/pending")
-]);
-
-document.getElementById("pendingCount").textContent =
-stats.pendingTeachers ?? 0;
-
-document.getElementById("approvedCount").textContent =
-stats.approvedTeachers ?? 0;
-
-document.getElementById("studentsCount").textContent =
-stats.students ?? 0;
-
-renderTeachers(pending.teachers || []);
-
-} catch (error) {
-teachersList.innerHTML = "";
-showMessage(error.message);
-}
+function statusLabel(status){
+const labels={
+pending:"قيد المراجعة",
+active:"معتمد",
+suspended:"موقوف",
+rejected:"مرفوض"
+};
+return labels[status]||status;
 }
 
-function renderTeachers(teachers) {
-teachersList.innerHTML = "";
+async function loadStats(){
+const stats=await apiRequest("/admin/stats");
 
-if (!teachers.length) {
-teachersList.innerHTML =
-'<div class="empty">لا توجد طلبات اعتماد معلقة حالياً.</div>';
+document.getElementById("pendingCount").textContent=
+stats.pendingTeachers??0;
+
+document.getElementById("approvedCount").textContent=
+stats.approvedTeachers??0;
+
+document.getElementById("studentsCount").textContent=
+stats.students??0;
+}
+
+async function loadPending(){
+pendingList.innerHTML='<div class="loading">جارٍ تحميل الطلبات...</div>';
+
+const data=await apiRequest("/admin/teachers/pending");
+pendingList.innerHTML="";
+
+if(!data.teachers?.length){
+pendingList.innerHTML='<div class="empty">لا توجد طلبات معلقة.</div>';
 return;
 }
 
-teachers.forEach(teacher => {
-const item = document.createElement("div");
-item.className = "teacher";
+data.teachers.forEach(teacher=>{
+const item=document.createElement("div");
+item.className="teacher";
 
-item.innerHTML = `
+item.innerHTML=`
 <div>
 <h3>${escapeHTML(teacher.name)}</h3>
-<p>البريد الإلكتروني: ${escapeHTML(teacher.email)}</p>
-<p>رقم الهاتف: ${escapeHTML(teacher.phone)}</p>
+<p>البريد: ${escapeHTML(teacher.email)}</p>
+<p>الهاتف: ${escapeHTML(teacher.phone)}</p>
 <p>تاريخ التسجيل: ${
 teacher.createdAt
-? new Date(teacher.createdAt).toLocaleDateString("ar-EG")
-: "غير متوفر"
+?new Date(teacher.createdAt).toLocaleDateString("ar-EG")
+:"غير متوفر"
 }</p>
+<span class="status pending">قيد المراجعة</span>
 </div>
 
-<button class="approve">اعتماد المدرس</button>
+<div class="actions">
+<button class="approve">اعتماد</button>
+<button class="reject">رفض</button>
+</div>
 `;
 
-item.querySelector("button").addEventListener("click", () => {
-approveTeacher(teacher._id, item);
-});
+item.querySelector(".approve").onclick=()=>approveTeacher(teacher._id);
+item.querySelector(".reject").onclick=()=>rejectTeacher(teacher._id);
 
-teachersList.appendChild(item);
+pendingList.appendChild(item);
 });
 }
 
-async function approveTeacher(id, item) {
-const confirmed = confirm("هل أنت متأكد من اعتماد هذا المدرس؟");
+async function loadTeachers(){
+allTeachers.innerHTML='<div class="loading">جارٍ تحميل المدرسين...</div>';
 
-if (!confirmed) return;
+const data=await apiRequest("/admin/teachers");
+teachersData=data.teachers||[];
 
-const button = item.querySelector("button");
-button.disabled = true;
-button.textContent = "جارٍ الاعتماد...";
+renderTeachers();
+}
 
-try {
-const result = await apiRequest(
-"/admin/teachers/" + encodeURIComponent(id) + "/approve",
+function renderTeachers(){
+allTeachers.innerHTML="";
+
+const filtered=teachersData.filter(teacher=>{
+return currentFilter==="all"||teacher.status===currentFilter;
+});
+
+if(!filtered.length){
+allTeachers.innerHTML='<div class="empty">لا توجد حسابات في هذه القائمة.</div>';
+return;
+}
+
+filtered.forEach(teacher=>{
+const item=document.createElement("div");
+item.className="teacher";
+
+let actionButton="";
+
+if(teacher.status==="active"){
+actionButton='<button class="suspend">إيقاف الحساب</button>';
+}else if(teacher.status==="suspended"){
+actionButton='<button class="activate">إعادة التفعيل</button>';
+}
+
+item.innerHTML=`
+<div>
+<h3>${escapeHTML(teacher.name)}</h3>
+<p>البريد: ${escapeHTML(teacher.email)}</p>
+<p>الهاتف: ${escapeHTML(teacher.phone)}</p>
+<span class="status ${escapeHTML(teacher.status)}">
+${escapeHTML(statusLabel(teacher.status))}
+</span>
+</div>
+<div class="actions">${actionButton}</div>
+`;
+
+const suspend=item.querySelector(".suspend");
+const activate=item.querySelector(".activate");
+
+if(suspend){
+suspend.onclick=()=>suspendTeacher(teacher._id);
+}
+
+if(activate){
+activate.onclick=()=>activateTeacher(teacher._id);
+}
+
+allTeachers.appendChild(item);
+});
+}
+
+async function approveTeacher(id){
+if(!confirm("هل تريد اعتماد هذا المدرس؟"))return;
+
+try{
+const result=await apiRequest(
+"/admin/teachers/"+encodeURIComponent(id)+"/approve",
 {method:"PATCH"}
 );
-
-showMessage(result.message || "تم اعتماد المدرس بنجاح.", "success");
-
-await loadDashboard();
-
-} catch (error) {
+showMessage(result.message,"success");
+await refreshAll();
+}catch(error){
 showMessage(error.message);
-button.disabled = false;
-button.textContent = "اعتماد المدرس";
 }
 }
 
-document.getElementById("refreshBtn").addEventListener("click", loadDashboard);
+async function rejectTeacher(id){
+if(!confirm("هل أنت متأكد من رفض طلب المدرس؟"))return;
 
-document.getElementById("logoutBtn").addEventListener("click", () => {
-localStorage.removeItem("eduexam_token");
-localStorage.removeItem("eduexam_user");
-location.href = "login.html";
+try{
+const result=await apiRequest(
+"/admin/teachers/"+encodeURIComponent(id)+"/reject",
+{method:"PATCH"}
+);
+showMessage(result.message,"success");
+await refreshAll();
+}catch(error){
+showMessage(error.message);
+}
+}
+
+async function suspendTeacher(id){
+if(!confirm("هل تريد إيقاف حساب هذا المدرس؟"))return;
+
+try{
+const result=await apiRequest(
+"/admin/teachers/"+encodeURIComponent(id)+"/suspend",
+{method:"PATCH"}
+);
+showMessage(result.message,"success");
+await refreshAll();
+}catch(error){
+showMessage(error.message);
+}
+}
+
+async function activateTeacher(id){
+if(!confirm("هل تريد إعادة تفعيل حساب هذا المدرس؟"))return;
+
+try{
+const result=await apiRequest(
+"/admin/teachers/"+encodeURIComponent(id)+"/activate",
+{method:"PATCH"}
+);
+showMessage(result.message,"success");
+await refreshAll();
+}catch(error){
+showMessage(error.message);
+}
+}
+
+async function refreshAll(){
+try{
+await Promise.all([
+loadStats(),
+loadPending(),
+loadTeachers()
+]);
+}catch(error){
+showMessage(error.message);
+}
+}
+
+document.querySelectorAll(".tab").forEach(button=>{
+button.addEventListener("click",()=>{
+document.querySelectorAll(".tab").forEach(tab=>{
+tab.classList.remove("active");
 });
 
-if (!token) {
-location.href = "login.html";
-} else {
-loadDashboard();
+button.classList.add("active");
+currentFilter=button.dataset.filter;
+renderTeachers();
+});
+});
+
+document.getElementById("refreshBtn").onclick=refreshAll;
+document.getElementById("teachersRefresh").onclick=refreshAll;
+
+document.getElementById("logoutBtn").onclick=()=>{
+localStorage.removeItem("eduexam_token");
+localStorage.removeItem("eduexam_user");
+location.href="login.html";
+};
+
+if(!token){
+location.href="login.html";
+}else{
+refreshAll();
 }
 </script>
 
